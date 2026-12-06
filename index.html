@@ -166,6 +166,8 @@ input[type=number]{width:72px}
         <div class="k"><div class="kv">VOLUMEN BEAT<span id="vInst">0 dB</span></div><input type="range" id="kInst" min="-30" max="6" step="0.5" value="0"></div>
         <div class="field">BPM (opcional)<div class="row" style="margin:0;flex-wrap:nowrap"><input type="number" id="nBpm" min="40" max="220" step="0.5" placeholder="—"><div class="btn mini" id="bBpm" style="padding:9px 6px">AUTO</div></div></div>
       </div>
+      <div class="chk" id="chkMet"><div class="led" id="ledMet"></div><span>METRÓNOMO HI-HAT: marca el tempo del BPM. Sólo lo escuchás vos: no se graba ni sale en la mezcla.</span></div>
+      <div class="knobs"><div class="k"><div class="kv">VOLUMEN METRÓNOMO<span id="vMet">-6 dB</span></div><input type="range" id="kMet" min="-30" max="6" step="0.5" value="-6"></div></div>
       <div class="row">
         <select id="selKey" class="field" style="flex:1"></select>
         <select id="selScale" class="field" style="flex:1.4"></select>
@@ -255,7 +257,7 @@ input[type=number]{width:72px}
       </div>
       <div class="note">Todo se guarda en el celular (beat y tomas sin comprimir) y funciona sin internet.</div>
     </div>
-    <div class="foot">TACHA MAQUETA RECORDER · v1.0<br><span style="white-space:nowrap">GRABACIÓN PCM 32-BIT FLOTANTE SIN PROCESAR</span> · <span style="white-space:nowrap">EXPORT WAV 24-BIT</span></div>
+    <div class="foot">TACHA MAQUETA RECORDER · v1.2<br><span style="white-space:nowrap">GRABACIÓN PCM 32-BIT FLOTANTE SIN PROCESAR</span> · <span style="white-space:nowrap">EXPORT WAV 24-BIT</span></div>
   </section>
 </div>
 
@@ -836,7 +838,7 @@ function newProject(name) {
   return {
     id: uid(), name: name || 'Maqueta ' + new Date().toLocaleDateString('es-AR'), created: Date.now(), updated: Date.now(), v: 1,
     bpm: 0, key: 9, scale: 'menor', instDb: 0, voxDb: 0, loud: 0, ceil: -1, limOn: true,
-    A: null, B: null, loopOn: false, countIn: 1, preroll: 2, punch: false, monitor: 'off', inGainDb: 0, latManualMs: 0,
+    A: null, B: null, loopOn: false, countIn: 1, preroll: 2, metro: false, metroDb: -6, punch: false, monitor: 'off', inGainDb: 0, latManualMs: 0,
     sel: 0, fxSel: 0, zoom: 1, expRegion: false, expNorm: true, stemFx: false, instName: '', instDur: 0,
     tracks: TRACK_DEF.map(d => ({ name: d.name, color: d.color, vol: d.vol, pan: d.pan, mute: false, solo: false, preset: d.preset, fx: PRESETS[d.preset](), takes: [] }))
   };
@@ -1126,6 +1128,7 @@ function stop(keep) {
 function tick() {
   if (!ctx || !T.playing) return;
   const now = ctx.currentTime, pos = curPos();
+  metroTick(now);
   const last = T.passes[T.passes.length - 1];
   if (!T.rec && last && isFinite(last.end) && !last.next) {
     const tEnd = last.when + (last.end - last.pos);
@@ -1211,6 +1214,32 @@ function clicks(t0, n, spacing, accentEvery, vol) {
     o.frequency.value = accentEvery && k % accentEvery === 0 ? 1760 : 1320;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || 0.5, t + 0.001); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.06); clickNodes.push(o);
+  }
+}
+/* ---------- metrónomo hi-hat (sólo monitoreo, directo a la salida) ---------- */
+let hatBuf = null, metG = null;
+function hat(t, accent) {
+  if (!hatBuf) { const n = Math.round(ctx.sampleRate * 0.09); hatBuf = ctx.createBuffer(1, n, ctx.sampleRate); const d = hatBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
+  if (!metG) { metG = ctx.createGain(); metG.connect(ctx.destination); }
+  metG.gain.value = dbToLin(S.metroDb);
+  const s = ctx.createBufferSource(); s.buffer = hatBuf;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000;
+  const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 10000; pk.Q.value = 1.2; pk.gain.value = 6;
+  const g = ctx.createGain(), v = accent ? 0.55 : 0.32, dec = accent ? 0.05 : 0.035;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.0015); g.gain.exponentialRampToValueAtTime(0.0008, t + dec);
+  s.connect(hp).connect(pk).connect(g).connect(metG); s.start(t); s.stop(t + dec + 0.01); clickNodes.push(s);
+}
+function metroTick(now) {
+  if (!S.metro || !T.playing) { T.metPass = null; return; }
+  const p = T.passes[T.passes.length - 1]; if (!p) return;
+  const sp = 60 / (S.bpm || 90);
+  if (T.metPass !== p) { T.metPass = p; T.metNext = Math.ceil(p.pos / sp - 1e-6) * sp; }
+  const horizon = now + 0.2, endPos = isFinite(p.end) ? p.end : Infinity;
+  while (T.metNext < endPos) {
+    const t = p.when + (T.metNext - p.pos);
+    if (t > horizon) break;
+    if (t >= now - 0.01) hat(Math.max(t, now), Math.round(T.metNext / sp) % 4 === 0);
+    T.metNext += sp;
   }
 }
 function stopClicks() { clickNodes.forEach(o => { try { o.stop(); } catch (e) { } }); clickNodes = []; }
@@ -1807,6 +1836,7 @@ function syncUI() {
   $('kCeil').value = S.ceil; $('vCeil').textContent = S.ceil.toFixed(1) + ' dB';
   $('nBpm').value = S.bpm || ''; $('selKey').value = S.key; $('selScale').value = S.scale;
   $('kGain').value = S.inGainDb; $('vGain').textContent = sI(S.inGainDb);
+  led($('ledMet'), !!S.metro); $('kMet').value = S.metroDb != null ? S.metroDb : -6; $('vMet').textContent = (S.metroDb != null ? S.metroDb : -6) + ' dB';
   $('selCount').value = S.countIn; $('selPre').value = S.preroll; $('selMon').value = S.monitor;
   $('kLat').value = S.latManualMs; uiLat();
   led($('ledPunch'), S.punch); led($('ledLim'), S.limOn); led($('ledRegion'), S.expRegion); led($('ledNorm'), S.expNorm); led($('ledStemFx'), S.stemFx);
@@ -1834,6 +1864,8 @@ function bindUI() {
     if (ti >= 0 && ti < S.tracks.length && ti !== S.sel) { S.sel = ti; routeMonitor(); renderArmTabs(); renderTracks(); drawWave(); }
     if (T.playing) play(t); else T.pos = t;
   });
+  $('chkMet').onclick = () => { S.metro = !S.metro; led($('ledMet'), S.metro); if (S.metro && !S.bpm) toast('Sin BPM cargado: el metrónomo va a 90. Escribí el BPM que quieras.', 5000); markDirty(); };
+  $('kMet').oninput = e => { S.metroDb = parseFloat(e.target.value); $('vMet').textContent = S.metroDb + ' dB'; if (metG) metG.gain.value = dbToLin(S.metroDb); markDirty(); };
   $('bLoad').onclick = () => $('fInst').click();
   $('bDelInst').onclick = () => { if (!RT.inst) return toast('No hay beat cargado.'); if (confirm('¿Quitar el beat "' + (S.instName || '') + '"? Las voces grabadas quedan.')) removeInst(); };
   led($('ledLite'), LITE);
