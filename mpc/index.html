@@ -304,7 +304,7 @@ function loopBuffer(p){
   p.stretched=stretch(src,outLen);p.stretchKey=key;return p.stretched;
 }
 function nextBarTime(){ // time of the next bar "1" on the running clock
-  if(!(playing||metro))return ctx.currentTime+0.01;
+  if(!(playing||metro||free)){free=true;nextStep=0;nextTime=ctx.currentTime+0.03;return nextTime}
   const stepsTo=(16-nextStep)%16;return nextTime+stepsTo*six();
 }
 function launchLoop(i){
@@ -314,7 +314,8 @@ function launchLoop(i){
   padEls[i].classList.add("loopq");
   flashes.push({i,t,loopOn:true});
 }
-function stopLoop(i){const p=pads[i];if(p.loopVoice)killVoice(p.loopVoice,ctx.currentTime);p.loopVoice=null;p.loopPending=false;padEls[i].classList.remove("looping","loopq")}
+function stopLoop(i){const p=pads[i];if(p.loopVoice)killVoice(p.loopVoice,ctx.currentTime);p.loopVoice=null;p.loopPending=false;padEls[i].classList.remove("looping","loopq");
+  if(free&&!pads.some(q=>q.loopVoice))free=false}
 let resyncT=null;
 function resyncLoops(){ // after a tempo change: re-stretch and restart running loops on the next bar
   clearTimeout(resyncT);
@@ -322,7 +323,7 @@ function resyncLoops(){ // after a tempo change: re-stretch and restart running 
 }
 
 // ================= SEQUENCER / CLOCK (lookahead scheduler) =================
-let bpm=95,swing=0,playing=false,rec=false,metro=false,preroll=true,recLiveAt=0;
+let bpm=95,swing=0,playing=false,rec=false,metro=false,free=false,preroll=true,recLiveAt=0;
 const pattern=Array.from({length:16},()=>new Array(16).fill(false));
 let nextStep=0,nextTime=0,playStart=0;const LOOK=0.1;
 const visQ=[];let curStep=-1;
@@ -348,14 +349,14 @@ function scheduler(){
       nextStep=(nextStep+1)%16;nextTime+=six();
       if(countIn===0&&nextStep===0&&!playStart)playStart=nextTime;
     }
-  }else if(metro){
-    while(nextTime<horizon){if(nextStep%4===0)click(nextTime,nextStep===0);nextStep=(nextStep+1)%16;nextTime+=six()}
+  }else if(metro||free){ // free = silent clock that keeps loops and the metronome on the same grid
+    while(nextTime<horizon){if(metro&&nextStep%4===0)click(nextTime,nextStep===0);nextStep=(nextStep+1)%16;nextTime+=six()}
   }
   repeating.forEach((t,i)=>{while(t<horizon){choke(i);playPad(i,t);flashes.push({i,t});t+=six()}repeating.set(i,t)});
 }
 function click(t,acc){const s=ctx.createBufferSource();s.buffer=clickBufs[acc?0:1];s.connect(clickBus);s.start(t)}
 function gridNext(){
-  if(playing||metro){let t=nextTime;while(t-six()>ctx.currentTime)t-=six();return t<ctx.currentTime?t+six():t}
+  if(playing||metro||free){let t=nextTime;while(t-six()>ctx.currentTime)t-=six();return t<ctx.currentTime?t+six():t}
   return ctx.currentTime;
 }
 
@@ -448,7 +449,10 @@ function renderPad(){
 function status(t){$("sStat").textContent=t}
 function tap(id,fn){$(id).addEventListener("pointerdown",e=>{e.preventDefault();fn()},{passive:false})}
 
-tap("bPlay",()=>{if(playing)return;playing=true;nextStep=0;nextTime=ctx.currentTime+0.04;visQ.length=0;
+tap("bPlay",()=>{if(playing)return;
+  // if loops or the metronome are already running, PLAY joins them on the next bar 1 instead of restarting the grid
+  const t0=(metro||free)?nextBarTime():ctx.currentTime+0.04;
+  playing=true;nextStep=0;nextTime=t0;visQ.length=0;
   countIn=(rec&&preroll)?16:0;playStart=countIn?0:nextTime;
   $("bPlay").classList.add("lit");status(rec?(countIn?"PRE-ROLL · 1 COMPÁS":"RECORDING · TOCÁ LOS PADS"):"PLAYING");
   if(countIn)setTimeout(()=>{if(playing&&rec)status("RECORDING · TOCÁ LOS PADS")},Math.max(0,(nextTime+16*six()-ctx.currentTime)*1000))});
@@ -457,7 +461,7 @@ tap("bStop",()=>{playing=false;countIn=0;visQ.length=0;curStep=-1;renderPlayhead
   for(let i=0;i<16;i++){choke(i);stopLoop(i)}
   if(metro){nextStep=0;nextTime=ctx.currentTime+0.04}status("STOPPED")});
 tap("bRec",()=>{rec=!rec;$("bRec").classList.toggle("lit",rec);status(rec?"REC ARMED · DALE PLAY":"REC OFF")});
-tap("bMet",()=>{metro=!metro;$("bMet").classList.toggle("lit",metro);if(metro&&!playing){nextStep=0;nextTime=ctx.currentTime+0.04}status(metro?"METRÓNOMO ON":"METRÓNOMO OFF")});
+tap("bMet",()=>{metro=!metro;$("bMet").classList.toggle("lit",metro);if(metro&&!playing&&!free){nextStep=0;nextTime=ctx.currentTime+0.04}status(metro?"METRÓNOMO ON":"METRÓNOMO OFF")});
 tap("bPre",()=>{preroll=!preroll;$("bPre").classList.toggle("lit",preroll);status(preroll?"PRE-ROLL ON":"PRE-ROLL OFF")});
 let taps=[];
 tap("bTap",()=>{const n=performance.now();taps=taps.filter(t=>n-t<2500);taps.push(n);
@@ -483,7 +487,7 @@ $("file").addEventListener("change",async e=>{
     stopLoop(sel);
     const p=pads[sel];p.buf=buf;p.user=true;p.name=f.name.replace(/\.[^.]+$/,"").toUpperCase().slice(0,14);p.start=0;p.end=1;p.rev=false;p.norm=false;p.peaks=null;p.stretched=null;p.loopBpm=0;
     if(buf.duration>=1.5){p.mode="loop"} // long audio = loop by default
-    if(p.mode==="loop")autoDetect(p);
+    if(p.mode==="loop"){autoDetect(p);loopBuffer(p)}
     putUser(sel,{ab,name:p.name});renderPad();
     status(p.mode==="loop"?`LOOP EN PAD ${sel+1}: ${p.loopBpm.toFixed(1)} BPM · ${p.loopBars} COMP.`:"AUDIO CARGADO EN PAD "+(sel+1))}
   catch(err){status("NO SE PUDO LEER ESE AUDIO")}
