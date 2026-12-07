@@ -44,7 +44,7 @@ input[type=range]{-webkit-appearance:none;width:100%;height:24px;background:tran
 input[type=range]::-webkit-slider-runnable-track{height:4px;background:#0e0e10;border-radius:2px}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;margin-top:-8px;background:radial-gradient(circle at 35% 30%,#777,#2a2a2e);border:1px solid #000}
 .pads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;background:#111214;padding:8px;border-radius:10px;border:1px solid #000;touch-action:none}
-.pad{aspect-ratio:1;border-radius:7px;background:var(--pad);border:1px solid #000;position:relative;touch-action:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.4),inset 0 1px 0 #3d3e44;transition:background .12s,box-shadow .12s}
+.pad{aspect-ratio:1;border-radius:7px;background:var(--pad);border:1px solid #000;position:relative;touch-action:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.4),inset 0 1px 0 #3d3e44;transition:background .12s}
 .pad .n{position:absolute;left:6px;top:5px;font-size:9px;color:var(--dim);pointer-events:none}
 .pad .m{position:absolute;right:6px;top:5px;font-size:8px;color:#d98a00;font-weight:800;pointer-events:none}
 .pad .l{position:absolute;left:6px;bottom:6px;right:6px;font-size:10px;font-weight:700;color:#bfc1c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
@@ -57,6 +57,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .help{font-size:10px;color:var(--dim);line-height:1.45;margin:6px 2px}
 .foot{text-align:center;font-size:9px;color:#55575d;letter-spacing:.12em;margin:10px 0 4px;line-height:1.6}
 .hide{display:none!important}
+.wave{position:relative;margin-top:8px;background:var(--lcd);border:2px solid #000;border-radius:8px;height:120px;touch-action:none;overflow:hidden}
+.wave canvas{width:100%;height:100%;display:block;touch-action:none}
+.wave .wl{position:absolute;left:8px;top:5px;font:10px ui-monospace,monospace;color:#5fb7d4;pointer-events:none;letter-spacing:.06em}
+.wave .wr{position:absolute;right:8px;top:5px;font:10px ui-monospace,monospace;color:#5fb7d4;pointer-events:none}
 #start{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:9;font-weight:800;letter-spacing:.14em;text-align:center;padding:20px}
 #start img{width:96px;height:96px;border-radius:22px;margin-bottom:18px}
 #start div{padding:18px 26px;border:2px solid var(--red);border-radius:10px;color:#fff}
@@ -66,14 +70,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 <body>
 <div id="start"><img src="icons/icon-192.png" alt=""><div>TOCÁ PARA EMPEZAR</div><small>Activa el motor de audio de baja latencia</small></div>
 <div class="unit">
-  <div class="top"><div class="brand"><b>TACHA</b> MPC STUDIO</div><div class="model">16 PAD · 24 VOCES · v3.0</div></div>
+  <div class="top"><div class="brand"><b>TACHA</b> MPC STUDIO</div><div class="model">16 PAD · 32 VOCES · v3.1</div></div>
 
   <div class="screen">
     <div class="srow"><span id="sPat">PATTERN 01 · BANK A</span><span id="sBpm">95.0 BPM</span></div>
     <div class="big" id="sPad">PAD 01 · KICK</div>
     <div class="srow"><span id="sMode">ONE SHOT · Q 1/16</span><span id="sPos">1.1.1</span></div>
     <div class="steps" id="steps"></div>
-    <div class="status"><span id="sStat">SYSTEM READY · SELECT A PAD</span><span id="sVoc">VOCES 0/24</span></div>
+    <div class="status"><span id="sStat">SYSTEM READY · SELECT A PAD</span><span id="sVoc">VOCES 0/32</span></div>
   </div>
 
   <div class="row">
@@ -96,6 +100,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 
   <div class="pads" id="pads"></div>
 
+  <div class="sec">SAMPLE EDIT · ARRASTRÁ LAS MARCAS ROJAS</div>
+  <div class="wave" id="wave"><canvas id="wcv"></canvas><span class="wl" id="wInfo">PAD 01</span><span class="wr" id="wTime">0 ms</span></div>
+  <div class="row">
+    <div class="btn grn" id="bPrev">▶ PREVIEW</div><div class="btn" id="bRev">REVERSE</div><div class="btn" id="bNorm">NORMALIZE</div><div class="btn" id="bRst">RESET EDIT</div>
+  </div>
   <div class="sec">PAD EDIT · CONTROLES INDEPENDIENTES</div>
   <div class="knobs">
     <div class="k">VOLUME<span id="vVol">100%</span><input type="range" id="kVol" min="0" max="100" value="100"></div>
@@ -106,6 +115,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
   <div class="row">
     <div class="btn" id="mOne">ONE SHOT</div><div class="btn" id="mHold">HOLD</div><div class="btn" id="mRep">REPEAT</div><div class="btn" id="mLoop">LOOP</div>
   </div>
+  <div class="row">
+    <div class="btn" id="bPoly">POLY</div><div class="btn" id="bMono">MONO</div>
+  </div>
   <div class="knobs hide" id="loopBox">
     <div class="k">BPM ORIGINAL<span id="vLb">—</span><input type="range" id="kLb" min="60" max="200" step="0.5" value="95"></div>
     <div class="k">COMPASES<span id="vBars">—</span><input type="range" id="kBars" min="1" max="16" step="1" value="1"></div>
@@ -115,14 +127,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
   <div class="row">
     <div class="btn" id="bLoad">＋ ELEGIR AUDIO</div><div class="btn" id="bClr">LIMPIAR PAD</div><div class="btn" id="bClrSeq">CLEAR PASOS</div>
   </div>
-  <div class="help">ONE SHOT suena una vez. HOLD suena mientras mantenés el pad. REPEAT repite en 1/16 al tempo. LOOP: cargá un loop, la app detecta su BPM y lo estira al tempo del proyecto sin cambiar el tono; arranca en el próximo compás y otro toque lo para. Hasta 24 sonidos a la vez: si te pasás, se corta el más viejo. METRO marca el pulso y no se exporta; con PRE-ROLL, REC + PLAY cuenta un compás antes de grabar.</div>
+  <div class="help">ONE SHOT suena una vez. HOLD suena mientras mantenés el pad. REPEAT repite en 1/16 al tempo. LOOP: cargá un loop, la app detecta su BPM y lo estira al tempo del proyecto sin cambiar el tono; arranca en el próximo compás y otro toque lo para. POLY deja sonar los golpes encima unos de otros (hasta 4 por pad); MONO corta el golpe anterior del mismo pad. El hi-hat cerrado corta al abierto, como en la MPC. Hasta 32 sonidos a la vez. METRO marca el pulso y no se exporta; con PRE-ROLL, REC + PLAY cuenta un compás antes de grabar.</div>
 
   <div class="sec">PROJECT LOCAL</div>
   <div class="row">
     <div class="btn" id="bSave">SAVE</div><div class="btn" id="bOpen">LOAD</div><div class="btn" id="bWav">EXPORT WAV</div>
   </div>
   <div class="row"><div class="btn grn hide" id="bInstall">⬇ INSTALAR APP EN EL CELULAR</div></div>
-  <div class="foot">TACHA MPC STUDIO v3.0 · HECHO PARA CREAR HIP-HOP DESDE EL CELULAR<br>© 2026 FERNANDO "TACHA" STACHONI · TODOS LOS DERECHOS RESERVADOS<br>KIT DE SONIDOS INCLUIDO LIBRE DE REGALÍAS PARA TUS BEATS</div>
+  <div class="foot">TACHA MPC STUDIO v3.1 · HECHO PARA CREAR HIP-HOP DESDE EL CELULAR<br>© 2026 FERNANDO "TACHA" STACHONI · TODOS LOS DERECHOS RESERVADOS<br>KIT DE SONIDOS INCLUIDO LIBRE DE REGALÍAS PARA TUS BEATS</div>
 </div>
 <input type="file" id="file" accept="audio/*" hidden>
 
@@ -131,10 +143,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 // ================= AUDIO ENGINE =================
 let ctx, master, clickBus;
 let SR = 44100;
-const MAX_VOICES = 24;
+const MAX_VOICES = 32, PAD_VOICES = 4;
 const NAMES=["KICK","SNARE","CL HAT","OP HAT","CLAP","RIM","TOM LO","TOM HI","808","SHAKER","CRASH","PERC","KICK 2","SNARE 2","COWBELL","STAB"];
 const COLORS=["#e3262f","#ff7a1a","#ffd21a","#9be22d","#22d37a","#18c6d9","#2a8cff","#6a5cff","#c33cff","#ff3fa4","#e3262f","#ff7a1a","#ffd21a","#9be22d","#22d37a","#18c6d9"];
-const pads = NAMES.map(n=>({name:n,buf:null,user:false,vol:1,pitch:0,start:0,end:1,mode:"one",gain:null,
+const CHOKE={2:3}; // closed hat cuts open hat
+const pads = NAMES.map((n,i)=>({name:n,buf:null,user:false,vol:1,pitch:0,start:0,end:1,mode:"one",gain:null,rev:false,norm:false,ngKey:"",ng:1,mono:i===2||i===3,
   loopBpm:0,loopBars:1,sync:true,stretched:null,stretchKey:"",loopVoice:null,loopPending:false}));
 let sel=0;
 const voices=[]; // global voice pool: {src,g,pad,t0,loop}
@@ -195,13 +208,17 @@ function startVoice(i,buf,when,off,dur,loop){
   // drop finished voices first
   const now=ctx.currentTime;
   for(let k=voices.length-1;k>=0;k--){if(voices[k].end<=now)voices.splice(k,1)}
+  // per-pad limit: MONO keeps 1, POLY keeps up to PAD_VOICES (oldest of that pad fades out)
+  if(!loop){const mine=voices.filter(v=>v.pad===i&&!v.loop);const cap=p.mono?1:PAD_VOICES;
+    for(let k=0;k<=mine.length-cap;k++)killVoice(mine[k],when)}
+  if(CHOKE[i]!==undefined)voices.filter(v=>v.pad===CHOKE[i]&&!v.loop).forEach(v=>killVoice(v,when));
   while(voices.length>=MAX_VOICES){
     // steal the oldest non-loop voice; if all are loops, steal the oldest
     let idx=voices.findIndex(v=>!v.loop);if(idx<0)idx=0;
     const v=voices[idx];killVoice(v,when);if(v.loop){padEls[v.pad].classList.remove("looping")}
   }
   const src=ctx.createBufferSource();src.buffer=buf;
-  const g=ctx.createGain();g.gain.value=1;src.connect(g).connect(p.gain);
+  const g=ctx.createGain();g.gain.value=loop?1:normGain(p);src.connect(g).connect(p.gain);
   const v={src,g,pad:i,t0:when||now,loop:!!loop,end:Infinity};
   if(loop){src.loop=true;src.loopStart=0;src.loopEnd=buf.duration;src.start(when||0)}
   else{src.playbackRate.value=Math.pow(2,p.pitch/12);src.start(when||0,off,dur);v.end=(when||now)+dur/src.playbackRate.value+0.01}
@@ -218,9 +235,18 @@ function playPad(i,when,dest){
   }
   if(!p.buf)return null;
   const off=p.start*p.buf.duration,dur=Math.max(0.005,(p.end-p.start)*p.buf.duration);
-  if(dest){const c=dest.ctx,s=c.createBufferSource();s.buffer=p.buf;s.playbackRate.value=Math.pow(2,p.pitch/12);const g=c.createGain();g.gain.value=p.vol;s.connect(g).connect(dest.out);s.start(when||0,off,dur);return s}
+  if(dest){const c=dest.ctx,s=c.createBufferSource();s.buffer=p.buf;s.playbackRate.value=Math.pow(2,p.pitch/12);const g=c.createGain();g.gain.value=p.vol*normGain(p);s.connect(g).connect(dest.out);s.start(when||0,off,dur);return s}
   return startVoice(i,p.buf,when,off,dur,false);
 }
+function normGain(p){ // NORMALIZE: lifts the trimmed region so its peak sits at -0.2 dB
+  if(!p.norm||!p.buf)return 1;
+  const key=p.start+"|"+p.end+"|"+p.buf.length+"|"+p.rev;if(p.ngKey===key)return p.ng;
+  const b=p.buf,a=Math.floor(p.start*b.length),z=Math.floor(p.end*b.length);let pk=0;
+  for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let n=a;n<z;n++){const x=d[n]<0?-d[n]:d[n];if(x>pk)pk=x}}
+  p.ng=pk>0.0001?Math.min(16,0.977/pk):1;p.ngKey=key;return p.ng;
+}
+function revBuf(b){const o=ctx.createBuffer(b.numberOfChannels,b.length,b.sampleRate);
+  for(let c=0;c<b.numberOfChannels;c++){const s=b.getChannelData(c),d=o.getChannelData(c),L=s.length;for(let n=0;n<L;n++)d[n]=s[L-1-n]}return o}
 function choke(i){const t=ctx.currentTime;voices.filter(v=>v.pad===i&&!v.loop).forEach(v=>killVoice(v,t))}
 
 // ================= LOOP SYNC (time-stretch WSOLA, keeps the pitch) =================
@@ -269,9 +295,10 @@ function stretch(buf,outLen){
 }
 function loopBuffer(p){
   if(!p.buf)return null;
-  const key=[p.sync?bpm:"free",p.loopBpm,p.loopBars,p.start,p.end,p.buf.length].join("|");
+  const key=[p.sync?bpm:"free",p.loopBpm,p.loopBars,p.start,p.end,p.buf.length,p.rev,p.norm].join("|");
   if(p.stretched&&p.stretchKey===key)return p.stretched;
   const src=trimmed(p);
+  if(p.norm){const k=normGain(p);for(let c=0;c<src.numberOfChannels;c++){const d=src.getChannelData(c);for(let n=0;n<d.length;n++)d[n]*=k}}
   if(!p.sync){p.stretched=src;p.stretchKey=key;return src}
   const outLen=Math.round(p.loopBars*240/bpm*SR);
   p.stretched=stretch(src,outLen);p.stretchKey=key;return p.stretched;
@@ -365,7 +392,7 @@ function hit(i){
     playPad(i,0);flash(i);
     if(rec&&playing&&countIn===0&&playStart&&ctx.currentTime>=playStart)recordHit(i);
   }
-  if(sel!==i){sel=i;renderPad()}
+  if(sel!==i){sel=i;requestAnimationFrame(renderPad)}
 }
 function recordHit(i){
   const pos=(ctx.currentTime-playStart)/six();
@@ -384,7 +411,8 @@ function draw(){
   for(let k=flashes.length-1;k>=0;k--){const f=flashes[k];if(f.t<=now){flashes.splice(k,1);
     if(f.loopOn){const p=pads[f.i];if(p.loopVoice){p.loopPending=false;padEls[f.i].classList.remove("loopq");padEls[f.i].classList.add("looping")}}else flash(f.i)}}
   for(let k=voices.length-1;k>=0;k--)if(voices[k].end<=now)voices.splice(k,1);
-  if(voices.length!==lastVoc){lastVoc=voices.length;$("sVoc").textContent=`VOCES ${lastVoc}/${MAX_VOICES}`}
+  if(voices.length!==lastVoc){lastVoc=voices.length;const lat=Math.round(((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000);$("sVoc").textContent=`VOCES ${lastVoc}/${MAX_VOICES}`+(lat?` · ${lat} ms`:"")}
+  if(prevV&&prevV.end>now)drawWave();else if(prevV){prevV=null;drawWave()}
   if(playing&&countIn>0)$("sPos").textContent="PRE "+Math.ceil(countIn/4);
   requestAnimationFrame(draw);
 }
@@ -410,6 +438,9 @@ function renderPad(){
   $("kPit").value=p.pitch;$("vPit").textContent=(p.pitch>0?"+":"")+p.pitch+" st";
   $("kSt").value=Math.round(p.start*100);$("vSt").textContent=Math.round(p.start*100)+"%";
   $("kEn").value=Math.round(p.end*100);$("vEn").textContent=Math.round(p.end*100)+"%";
+  $("bPoly").classList.toggle("lit",!p.mono);$("bMono").classList.toggle("lit",p.mono);
+  $("bRev").classList.toggle("lit",p.rev);$("bNorm").classList.toggle("lit",p.norm);
+  drawWave();
   ["one","hold","rep","loop"].forEach(m=>$({one:"mOne",hold:"mHold",rep:"mRep",loop:"mLoop"}[m]).classList.toggle("lit",p.mode===m));
   padEls[sel].querySelector(".l").textContent=p.name;
   renderLoop();renderSteps();
@@ -443,14 +474,14 @@ function autoDetect(p){const dur=(p.end-p.start)*p.buf.duration;const g=guessBpm
 tap("bDetect",()=>{const p=pads[sel];if(!p.buf)return;autoDetect(p);renderLoop();status(`LOOP: ${p.loopBpm.toFixed(1)} BPM · ${p.loopBars} COMPÁS${p.loopBars>1?"ES":""}`);if(p.loopVoice){stopLoop(sel);launchLoop(sel)}});
 tap("bSync",()=>{const p=pads[sel];p.sync=!p.sync;p.stretched=null;renderPad();if(p.loopVoice){stopLoop(sel);launchLoop(sel)}});
 tap("bClrSeq",()=>{pattern[sel].fill(false);renderSteps();status("PASOS DEL PAD BORRADOS")});
-tap("bClr",()=>{stopLoop(sel);const p=pads[sel];p.buf=null;p.user=false;p.name="EMPTY";p.stretched=null;p.loopBpm=0;delUser(sel);renderPad();status("PAD LIMPIO")});
+tap("bClr",()=>{stopLoop(sel);const p=pads[sel];p.buf=null;p.user=false;p.name="EMPTY";p.stretched=null;p.loopBpm=0;p.start=0;p.end=1;p.rev=false;p.norm=false;p.peaks=null;delUser(sel);renderPad();status("PAD LIMPIO")});
 tap("bLoad",()=>$("file").click());
 $("file").addEventListener("change",async e=>{
   const f=e.target.files[0];if(!f)return;
   status("LEYENDO AUDIO...");
   try{const ab=await f.arrayBuffer();const buf=await ctx.decodeAudioData(ab.slice(0));
     stopLoop(sel);
-    const p=pads[sel];p.buf=buf;p.user=true;p.name=f.name.replace(/\.[^.]+$/,"").toUpperCase().slice(0,14);p.start=0;p.end=1;p.stretched=null;p.loopBpm=0;
+    const p=pads[sel];p.buf=buf;p.user=true;p.name=f.name.replace(/\.[^.]+$/,"").toUpperCase().slice(0,14);p.start=0;p.end=1;p.rev=false;p.norm=false;p.peaks=null;p.stretched=null;p.loopBpm=0;
     if(buf.duration>=1.5){p.mode="loop"} // long audio = loop by default
     if(p.mode==="loop")autoDetect(p);
     putUser(sel,{ab,name:p.name});renderPad();
@@ -466,8 +497,8 @@ bind("kMa",v=>{master&&master.gain.setTargetAtTime(v/100,ctx.currentTime,0.01);$
 bind("kCl",v=>{clickBus&&clickBus.gain.setTargetAtTime(v/100,ctx.currentTime,0.01);$("vCl").textContent=v+"%"});
 bind("kVol",v=>{const p=pads[sel];p.vol=v/100;p.gain.gain.setTargetAtTime(p.vol,ctx.currentTime,0.01);$("vVol").textContent=v+"%"});
 bind("kPit",v=>{pads[sel].pitch=v;$("vPit").textContent=(v>0?"+":"")+v+" st"});
-bind("kSt",v=>{const p=pads[sel];p.start=Math.min(v/100,p.end-0.01);$("vSt").textContent=Math.round(p.start*100)+"%";if(p.mode==="loop"){p.stretched=null}});
-bind("kEn",v=>{const p=pads[sel];p.end=Math.max(v/100,p.start+0.01);$("vEn").textContent=Math.round(p.end*100)+"%";if(p.mode==="loop"){p.stretched=null}});
+bind("kSt",v=>{const p=pads[sel];p.start=Math.min(v/100,p.end-0.01);$("vSt").textContent=Math.round(p.start*100)+"%";if(p.mode==="loop"){p.stretched=null}drawWave()});
+bind("kEn",v=>{const p=pads[sel];p.end=Math.max(v/100,p.start+0.01);$("vEn").textContent=Math.round(p.end*100)+"%";if(p.mode==="loop"){p.stretched=null}drawWave()});
 bind("kLb",v=>{const p=pads[sel];p.loopBpm=v;p.stretched=null;$("vLb").textContent=v.toFixed(1);
   if(p.buf){p.loopBars=Math.max(1,Math.round((p.end-p.start)*p.buf.duration*v/240));$("kBars").value=p.loopBars;$("vBars").textContent=p.loopBars}
   renderLoop();resyncLoops()});
@@ -475,13 +506,63 @@ bind("kBars",v=>{const p=pads[sel];p.loopBars=v;p.stretched=null;
   if(p.buf){p.loopBpm=Math.round(v*240/((p.end-p.start)*p.buf.duration)*2)/2;$("kLb").value=p.loopBpm;$("vLb").textContent=p.loopBpm.toFixed(1)}
   renderLoop();resyncLoops()});
 
+// ================= SAMPLE EDITOR (waveform + draggable START/END) =================
+const wcv=$("wcv"),wctx=wcv.getContext("2d");let prevV=null,prevT0=0,drag=null;
+function fitWave(){const r=wcv.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+  const W=Math.max(50,Math.round(r.width*dpr)),H=Math.max(40,Math.round(r.height*dpr));if(wcv.width!==W||wcv.height!==H){wcv.width=W;wcv.height=H;pads.forEach(p=>p.peaks=null)}}
+function peaksOf(p,W){if(p.peaks&&p.peaks.W===W&&p.peaks.buf===p.buf)return p.peaks;
+  const b=p.buf,L=b.length,mn=new Float32Array(W),mx=new Float32Array(W),ch=b.numberOfChannels;
+  for(let x=0;x<W;x++){const a=Math.floor(x*L/W),z=Math.max(a+1,Math.floor((x+1)*L/W));let lo=1,hi=-1;
+    const step=Math.max(1,(z-a)>>7);
+    for(let c=0;c<ch;c++){const d=b.getChannelData(c);for(let n=a;n<z;n+=step){const v=d[n];if(v<lo)lo=v;if(v>hi)hi=v}}
+    mn[x]=lo;mx[x]=hi}
+  return p.peaks={W,buf:b,mn,mx}}
+function drawWave(){
+  fitWave();const W=wcv.width,H=wcv.height,p=pads[sel];
+  wctx.fillStyle="#0b1418";wctx.fillRect(0,0,W,H);
+  $("wInfo").textContent=`PAD ${String(sel+1).padStart(2,"0")} · ${p.name}${p.rev?" · REV":""}${p.norm?" · NORM":""}`;
+  if(!p.buf){$("wTime").textContent="SIN AUDIO";return}
+  const pk=peaksOf(p,W),mid=H/2,g=p.norm?normGain(p):1,sx=Math.round(p.start*W),ex=Math.round(p.end*W);
+  for(let x=0;x<W;x++){const inR=x>=sx&&x<=ex;wctx.fillStyle=inR?"#22b8ff":"#1d4252";
+    const y1=mid-Math.min(1,pk.mx[x]*(inR?g:1))*mid*0.9,y2=mid-Math.max(-1,pk.mn[x]*(inR?g:1))*mid*0.9;wctx.fillRect(x,y1,1,Math.max(1,y2-y1))}
+  wctx.fillStyle="rgba(0,0,0,.45)";wctx.fillRect(0,0,sx,H);wctx.fillRect(ex,0,W-ex,H);
+  const dpr=W/wcv.getBoundingClientRect().width||1;
+  [[sx,"S"],[ex,"E"]].forEach(([x,t])=>{wctx.fillStyle="#e3262f";wctx.fillRect(x-1*dpr,0,2*dpr,H);
+    const hw=14*dpr;wctx.fillRect(t==="S"?x:x-hw,H-18*dpr,hw,18*dpr);wctx.fillStyle="#fff";wctx.font=`bold ${11*dpr}px sans-serif`;wctx.fillText(t,(t==="S"?x:x-hw)+4*dpr,H-5*dpr)});
+  if(prevV){const rate=Math.pow(2,p.pitch/12),pos=p.start+(ctx.currentTime-prevT0)*rate/p.buf.duration;
+    if(pos>=p.start&&pos<=p.end){wctx.fillStyle="#fff";wctx.fillRect(Math.round(pos*W),0,1.5*dpr,H)}}
+  const ms=Math.round((p.end-p.start)*p.buf.duration*1000);
+  $("wTime").textContent=ms>=1000?(ms/1000).toFixed(2)+" s":ms+" ms";
+}
+function waveX(e){const r=wcv.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))}
+wcv.addEventListener("pointerdown",e=>{e.preventDefault();const p=pads[sel];if(!p.buf)return;try{wcv.setPointerCapture(e.pointerId)}catch(_){}
+  const x=waveX(e);drag=Math.abs(x-p.start)<=Math.abs(x-p.end)?"s":"e";moveMark(x)},{passive:false});
+wcv.addEventListener("pointermove",e=>{if(drag)moveMark(waveX(e))});
+const endDrag=()=>{if(!drag)return;drag=null;const p=pads[sel];if(p.mode==="loop"){p.stretched=null;if(p.loopVoice){stopLoop(sel);launchLoop(sel)}}};
+wcv.addEventListener("pointerup",endDrag);wcv.addEventListener("pointercancel",endDrag);
+function moveMark(x){const p=pads[sel],min=Math.min(0.5,0.005/p.buf.duration);
+  if(drag==="s")p.start=Math.min(x,p.end-min);else p.end=Math.max(x,p.start+min);
+  $("kSt").value=Math.round(p.start*100);$("vSt").textContent=(p.start*100).toFixed(1)+"%";
+  $("kEn").value=Math.round(p.end*100);$("vEn").textContent=(p.end*100).toFixed(1)+"%";drawWave()}
+tap("bPrev",()=>{if(!ctx)return;const p=pads[sel];if(!p.buf){status("ESTE PAD NO TIENE AUDIO");return}
+  choke(sel);const off=p.start*p.buf.duration,dur=Math.max(0.005,(p.end-p.start)*p.buf.duration);
+  prevV=startVoice(sel,p.buf,0,off,dur,false);prevT0=ctx.currentTime;flash(sel);status("PREVIEW · PAD "+(sel+1))});
+tap("bRev",()=>{const p=pads[sel];if(!p.buf)return;p.buf=revBuf(p.buf);p.rev=!p.rev;const a=1-p.end,b=1-p.start;p.start=a;p.end=b;
+  p.peaks=null;p.stretched=null;choke(sel);renderPad();status(p.rev?"REVERSE ON":"REVERSE OFF")});
+tap("bNorm",()=>{const p=pads[sel];if(!p.buf)return;p.norm=!p.norm;p.stretched=null;renderPad();status(p.norm?`NORMALIZE ON · +${(20*Math.log10(normGain(p))).toFixed(1)} dB`:"NORMALIZE OFF")});
+tap("bRst",()=>{const p=pads[sel];if(!p.buf)return;if(p.rev){p.buf=revBuf(p.buf);p.rev=false;p.peaks=null}
+  p.start=0;p.end=1;p.norm=false;p.stretched=null;choke(sel);renderPad();status("EDIT RESETEADO")});
+tap("bPoly",()=>{pads[sel].mono=false;renderPad();status("PAD "+(sel+1)+" · POLY")});
+tap("bMono",()=>{pads[sel].mono=true;choke(sel);renderPad();status("PAD "+(sel+1)+" · MONO")});
+window.addEventListener("resize",()=>{if(booted)drawWave()});
+
 // ================= PROJECT (localStorage + IndexedDB for your own samples) =================
 let dbp=null;function db(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open("tacha-mpc",1);r.onupgradeneeded=()=>r.result.createObjectStore("s");r.onsuccess=()=>res(r.result);r.onerror=rej}))}
 async function putUser(i,v){try{(await db()).transaction("s","readwrite").objectStore("s").put(v,i)}catch(e){}}
 async function delUser(i){try{(await db()).transaction("s","readwrite").objectStore("s").delete(i)}catch(e){}}
 async function getUser(i){const d=await db();return new Promise(r=>{const q=d.transaction("s").objectStore("s").get(i);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}
 tap("bSave",()=>{
-  const data={v:3,bpm,swing,master:+$("kMa").value,preroll,pattern,pads:pads.map(p=>({name:p.name,vol:p.vol,pitch:p.pitch,start:p.start,end:p.end,mode:p.mode,user:p.user,empty:!p.buf,loopBpm:p.loopBpm,loopBars:p.loopBars,sync:p.sync}))};
+  const data={v:3,bpm,swing,master:+$("kMa").value,preroll,pattern,pads:pads.map(p=>({name:p.name,vol:p.vol,pitch:p.pitch,start:p.start,end:p.end,mode:p.mode,user:p.user,empty:!p.buf,loopBpm:p.loopBpm,loopBars:p.loopBars,sync:p.sync,rev:p.rev,norm:p.norm,mono:p.mono}))};
   try{localStorage.setItem("tacha-mpc-project",JSON.stringify(data));status("PROYECTO GUARDADO (INCLUYE TUS AUDIOS Y LOOPS)")}catch(e){status("GUARDAR FUNCIONA EN LA APP INSTALADA")}
 });
 tap("bOpen",async()=>{
@@ -492,9 +573,10 @@ tap("bOpen",async()=>{
   swing=d.swing;$("kSw").value=swing;$("vSw").textContent=swing+"%";$("kMa").value=d.master;$("kMa").dispatchEvent(new Event("input"));
   if(typeof d.preroll==="boolean"){preroll=d.preroll;$("bPre").classList.toggle("lit",preroll)}
   d.pattern.forEach((r,i)=>r.forEach((v,s)=>pattern[i][s]=v));
-  for(let i=0;i<16;i++){const s=d.pads[i],p=pads[i];Object.assign(p,{name:s.name,vol:s.vol,pitch:s.pitch,start:s.start,end:s.end,mode:s.mode,user:s.user,loopBpm:s.loopBpm||0,loopBars:s.loopBars||1,sync:s.sync!==false,stretched:null});
+  for(let i=0;i<16;i++){const s=d.pads[i],p=pads[i];Object.assign(p,{name:s.name,vol:s.vol,pitch:s.pitch,start:s.start,end:s.end,mode:s.mode,user:s.user,loopBpm:s.loopBpm||0,loopBars:s.loopBars||1,sync:s.sync!==false,stretched:null,rev:false,norm:!!s.norm,mono:typeof s.mono==="boolean"?s.mono:(i===2||i===3),peaks:null,ngKey:""});
     p.gain.gain.value=p.vol;p.buf=s.empty?null:kit[i];
     if(s.user){const u=await getUser(i);if(u){try{p.buf=await ctx.decodeAudioData(u.ab.slice(0))}catch(e){}}}
+    if(s.rev&&p.buf){p.buf=revBuf(p.buf);p.rev=true}
     padEls[i].querySelector(".l").textContent=p.name}
   setBpm(d.bpm);
   renderPad();status("PROYECTO CARGADO");
