@@ -412,7 +412,7 @@ function draw(){
     if(f.loopOn){const p=pads[f.i];if(p.loopVoice){p.loopPending=false;padEls[f.i].classList.remove("loopq");padEls[f.i].classList.add("looping")}}else flash(f.i)}}
   for(let k=voices.length-1;k>=0;k--)if(voices[k].end<=now)voices.splice(k,1);
   if(voices.length!==lastVoc){lastVoc=voices.length;const lat=Math.round(((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000);$("sVoc").textContent=`VOCES ${lastVoc}/${MAX_VOICES}`+(lat?` · ${lat} ms`:"")}
-  if(prevV&&prevV.end>now)drawWave();else if(prevV){prevV=null;drawWave()}
+  if(prevV&&prevV.end>now&&voices.includes(prevV))drawWave();else if(prevV){prevV=null;prevBtn(false);drawWave()}
   if(playing&&countIn>0)$("sPos").textContent="PRE "+Math.ceil(countIn/4);
   requestAnimationFrame(draw);
 }
@@ -430,7 +430,7 @@ function renderLoop(){
   $("vLst").textContent=!p.buf?"SIN AUDIO":p.sync?(Math.abs((p.loopBpm||bpm)-bpm)<0.05?"EN TEMPO":`${(p.loopBpm||0).toFixed(1)}→${bpm}`):"LIBRE";
 }
 function renderPad(){
-  const p=pads[sel];
+  const p=pads[sel];if(prevV&&prevV.pad!==sel&&ctx)stopPreview();
   padEls.forEach((e,i)=>{e.classList.toggle("sel",i===sel);e.querySelector(".m").textContent=pads[i].mode==="loop"?"LOOP":""});
   $("sPad").textContent=`PAD ${String(sel+1).padStart(2,"0")} · ${p.name}`;
   $("sMode").textContent=p.mode==="loop"?`LOOP · ${p.sync?"SYNC "+bpm:"LIBRE"} · Q BAR`:`${MODEN[p.mode]} · Q 1/16`;
@@ -544,9 +544,12 @@ function moveMark(x){const p=pads[sel],min=Math.min(0.5,0.005/p.buf.duration);
   if(drag==="s")p.start=Math.min(x,p.end-min);else p.end=Math.max(x,p.start+min);
   $("kSt").value=Math.round(p.start*100);$("vSt").textContent=(p.start*100).toFixed(1)+"%";
   $("kEn").value=Math.round(p.end*100);$("vEn").textContent=(p.end*100).toFixed(1)+"%";drawWave()}
-tap("bPrev",()=>{if(!ctx)return;const p=pads[sel];if(!p.buf){status("ESTE PAD NO TIENE AUDIO");return}
+function prevBtn(on){const b=$("bPrev");b.textContent=on?"■ PARAR":"▶ PREVIEW";b.classList.toggle("lit",on)}
+function stopPreview(){if(prevV){killVoice(prevV,ctx.currentTime);prevV=null}prevBtn(false);drawWave()}
+tap("bPrev",()=>{if(!ctx)return;if(prevV&&prevV.end>ctx.currentTime){stopPreview();status("PREVIEW PARADO");return}
+  const p=pads[sel];if(!p.buf){status("ESTE PAD NO TIENE AUDIO");return}
   choke(sel);const off=p.start*p.buf.duration,dur=Math.max(0.005,(p.end-p.start)*p.buf.duration);
-  prevV=startVoice(sel,p.buf,0,off,dur,false);prevT0=ctx.currentTime;flash(sel);status("PREVIEW · PAD "+(sel+1))});
+  prevV=startVoice(sel,p.buf,0,off,dur,false);prevT0=ctx.currentTime;prevBtn(true);flash(sel);status("PREVIEW · PAD "+(sel+1))});
 tap("bRev",()=>{const p=pads[sel];if(!p.buf)return;p.buf=revBuf(p.buf);p.rev=!p.rev;const a=1-p.end,b=1-p.start;p.start=a;p.end=b;
   p.peaks=null;p.stretched=null;choke(sel);renderPad();status(p.rev?"REVERSE ON":"REVERSE OFF")});
 tap("bNorm",()=>{const p=pads[sel];if(!p.buf)return;p.norm=!p.norm;p.stretched=null;renderPad();status(p.norm?`NORMALIZE ON · +${(20*Math.log10(normGain(p))).toFixed(1)} dB`:"NORMALIZE OFF")});
