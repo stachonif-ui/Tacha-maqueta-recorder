@@ -1,0 +1,168 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tacha Tab · Riff a tablatura (beta)</title>
+<style>
+:root{--bg:#0d0d0f;--p:#17171b;--l:#2a2a31;--t:#f2f2f2;--m:#a9a9b3;--r:#e2262f;--y:#ffd21f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.4 system-ui,Roboto,sans-serif}
+header{padding:14px 16px;border-bottom:1px solid var(--l);display:flex;align-items:center;gap:10px}
+.logo{background:var(--r);color:#fff;font-weight:900;padding:3px 8px;border-radius:4px;letter-spacing:1px}
+.beta{font-size:12px;color:var(--y);border:1px solid var(--y);padding:1px 6px;border-radius:10px}
+main{max-width:760px;margin:0 auto;padding:14px}
+.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:15px;margin:0 0 10px;color:var(--m);text-transform:uppercase;letter-spacing:1px}
+button,select,label.btn{background:#24242b;color:var(--t);border:1px solid var(--l);border-radius:9px;padding:12px 14px;font-size:15px;font-weight:600;cursor:pointer}
+button.main{background:var(--r);border-color:var(--r)}button.rec{background:#3a0d10}button.rec.on{background:var(--r);animation:b 1s infinite}
+@keyframes b{50%{opacity:.6}}
+button:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=file]{display:none}
+pre{background:#050507;border:1px solid var(--l);border-radius:8px;padding:12px;overflow-x:auto;font:15px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#fff;margin:0}
+.notes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.n{background:#24242b;border:1px solid var(--l);border-radius:8px;padding:6px 8px;font:13px ui-monospace,monospace;cursor:pointer}
+.n b{color:var(--y)}.n.sel{border-color:var(--r)}
+small,.mut{color:var(--m)}#st{min-height:22px;margin-top:8px;color:var(--y)}
+input[type=range]{width:160px;accent-color:var(--r)}
+</style></head><body>
+<header><span class="logo">TACHA</span><b>TAB</b><span class="beta">BETA</span><span class="mut" style="margin-left:auto;font-size:13px">Riff → tablatura</span></header>
+<main>
+<div class="card"><h2>1 · Cargá el riff</h2>
+<div class="row"><label class="btn main" for="f">📂 Subir audio</label><input id="f" type="file" accept="audio/*,video/*">
+<button id="rec" class="rec">● Grabar con el micrófono</button></div>
+<p class="mut" style="font-size:14px;margin:10px 0 0">Funciona mejor con <b>una nota a la vez</b> (riffs, solos, líneas de bajo), guitarra sola o bien al frente, de 5 a 40 segundos. Sirven MP3, WAV, M4A y audios de WhatsApp.</p>
+<div id="st"></div></div>
+<div class="card"><h2>2 · Ajustes</h2>
+<div class="row"><select id="tun"></select>
+<label class="mut">Traste máx. <select id="mf"><option>12</option><option>15</option><option selected>22</option></select></label></div>
+<div class="row" style="margin-top:10px"><span class="mut">Sensibilidad</span><input id="sens" type="range" min="1" max="15" value="6"><small>(subila si se pierden notas suaves, bajala si aparecen notas fantasma)</small></div>
+<div class="row" style="margin-top:10px"><button id="go" class="main" disabled>🎸 Sacar tablatura</button></div></div>
+<div class="card" id="out" style="display:none"><h2>3 · Tablatura</h2>
+<pre id="tab"></pre>
+<div class="notes" id="notes"></div>
+<p class="mut" style="font-size:13px;margin:8px 0">Tocá una nota para pasarla a otra cuerda (mismo sonido). Mantené apretada para borrarla.</p>
+<div class="row"><button id="pt">▶ Escuchar tablatura</button><button id="po">▶ Escuchar original</button><button id="stop">■</button></div>
+<div class="row" style="margin-top:8px"><button id="cp">📋 Copiar</button><button id="wa">WhatsApp</button><button id="dl">⬇ .txt</button></div></div>
+<p class="mut" style="font-size:13px;text-align:center">Tacha Tab beta · hecho en Merlo · contale a Tacha qué tal anduvo</p>
+</main>
+<script>// Tacha Tab core: monophonic pitch -> notes -> tab
+(function(g){
+const TUNINGS={"Estándar (E A D G B E)":[40,45,50,55,59,64],"Drop D (D A D G B E)":[38,45,50,55,59,64],"Medio tono abajo (Eb)":[39,44,49,54,58,63],"Un tono abajo (D)":[38,43,48,53,57,62]};
+const NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+function yin(buf,sr,fmin,fmax,th){
+  const N=buf.length,W=N>>1,tmin=Math.floor(sr/fmax),tmax=Math.min(W-1,Math.ceil(sr/fmin));
+  const d=new Float32Array(tmax+2);
+  for(let t=1;t<=tmax+1;t++){let s=0;for(let i=0;i<W;i++){const x=buf[i]-buf[i+t];s+=x*x;}d[t]=s;}
+  let run=0;const c=new Float32Array(tmax+2);c[0]=1;
+  for(let t=1;t<=tmax+1;t++){run+=d[t];c[t]=run>0?d[t]*t/run:1;}
+  let tau=-1;
+  for(let t=tmin;t<=tmax;t++){if(c[t]<th){while(t+1<=tmax&&c[t+1]<c[t])t++;tau=t;break;}}
+  if(tau<0){let best=1,bt=-1;for(let t=tmin;t<=tmax;t++)if(c[t]<best){best=c[t];bt=t;}if(best<0.35)tau=bt;else return {f:0,conf:0};}
+  const a=c[tau-1]??c[tau],b=c[tau],cc=c[tau+1]??c[tau];const den=a+cc-2*b;const sh=den!==0?(a-cc)/(2*den):0;
+  return {f:sr/(tau+sh),conf:1-b};
+}
+function analyze(x,sr,opt={}){
+  const hop=opt.hop||256,win=opt.win||2048,fmin=opt.fmin||70,fmax=opt.fmax||1400;
+  let peak=0;for(let i=0;i<x.length;i++)peak=Math.max(peak,Math.abs(x[i]));
+  const frames=[];const nF=Math.max(0,Math.floor((x.length-win)/hop));
+  let rmsMax=1e-9;const rmsA=new Float32Array(nF);
+  for(let k=0;k<nF;k++){let s=0;const o=k*hop;for(let i=0;i<win;i+=2)s+=x[o+i]*x[o+i];rmsA[k]=Math.sqrt(s/(win/2));rmsMax=Math.max(rmsMax,rmsA[k]);}
+  const gate=rmsMax*(opt.gate||0.06);
+  for(let k=0;k<nF;k++){
+    const o=k*hop;let m=NaN,conf=0;
+    if(rmsA[k]>gate){const r=yin(x.subarray(o,o+win),sr,fmin,fmax,0.15);if(r.f>0){m=69+12*Math.log2(r.f/440);conf=r.conf;}}
+    frames.push({t:o/sr,m,rms:rmsA[k]});
+  }
+  // onsets: short-window energy + high-frequency flux (catches repeated picks, even with distortion)
+  const on=new Uint8Array(nF);const e=new Float32Array(nF),hf=new Float32Array(nF);
+  for(let k=0;k<nF;k++){const o=k*hop;let s=0,h=0;for(let i=1;i<512&&o+i<x.length;i++){s+=x[o+i]*x[o+i];const dd=x[o+i]-x[o+i-1];h+=dd*dd;}e[k]=Math.sqrt(s/512);hf[k]=Math.sqrt(h/512);}
+  let eMax=1e-9;for(let k=0;k<nF;k++)eMax=Math.max(eMax,e[k]);
+  for(let k=4;k<nF;k++){const pe=Math.min(e[k-1],e[k-2],e[k-3],e[k-4])+1e-6,ph=Math.min(hf[k-1],hf[k-2],hf[k-3],hf[k-4])+1e-6;
+    if(e[k]>eMax*0.05&&(e[k]/pe>1.45||hf[k]/ph>1.9))on[k]=1;}
+  for(let k=nF-1;k>0;k--)if(on[k]&&(on[k-1]||(k>1&&on[k-2])))on[k]=0;
+  // median smooth midi
+  const mm=frames.map(f=>f.m);const sm=mm.map((v,i)=>{if(isNaN(v))return NaN;const w=[];for(let j=i-2;j<=i+2;j++)if(j>=0&&j<mm.length&&!isNaN(mm[j]))w.push(mm[j]);w.sort((a,b)=>a-b);return w[w.length>>1];});
+  // segment
+  const notes=[];let cur=null;const minDur=opt.minDur||0.06;
+  const close=(endT)=>{if(cur){cur.end=endT;const ms=cur.ms.slice().sort((a,b)=>a-b);cur.midi=Math.round(ms[ms.length>>1]);if(cur.end-cur.start>=minDur&&cur.midi>=30&&cur.midi<=96){cur.cents=Math.round((ms[ms.length>>1]-cur.midi)*100);delete cur.ms;notes.push(cur);}cur=null;}};
+  for(let k=0;k<nF;k++){
+    const v=sm[k],t=frames[k].t;
+    if(isNaN(v)){close(t);continue;}
+    const r=Math.round(v);
+    if(cur&&(on[k]||Math.abs(v-cur.ref)>0.6)){close(t);}
+    if(!cur)cur={start:t,ref:r,ms:[]};
+    cur.ms.push(v);if(cur.ms.length<4)cur.ref=Math.round(cur.ms.reduce((a,b)=>a+b)/cur.ms.length);
+  }
+  close(nF*hop/sr);
+  // merge octave glitches of tiny length into neighbors: drop notes < minDur already done
+  return notes;
+}
+function options(midi,tun,maxFret){const o=[];for(let s=0;s<tun.length;s++){const f=midi-tun[s];if(f>=0&&f<=maxFret)o.push({s,f});}return o;}
+function assign(notes,tun,maxFret=22){
+  if(!notes.length)return [];
+  const opts=notes.map(n=>options(n.midi,tun,maxFret));
+  // transpose by octave if impossible
+  notes.forEach((n,i)=>{let m=n.midi;while(!opts[i].length&&m<tun[0]){m+=12;opts[i]=options(m,tun,maxFret);}while(!opts[i].length&&m>tun[5]+maxFret){m-=12;opts[i]=options(m,tun,maxFret);}n.playMidi=m;});
+  const cost0=o=>o.f*0.15+(o.f===0?0:0.3);
+  let D=opts[0].map(o=>({c:cost0(o),p:-1}));const back=[D];
+  for(let i=1;i<notes.length;i++){
+    const nd=opts[i].map(o=>{let best=Infinity,bp=-1;opts[i-1].forEach((q,j)=>{const pos=x=>x.f===0?null:x.f;const a=pos(q),b=pos(o);let move=(a===null||b===null)?0.5:Math.abs(a-b);if(move>4)move=4+(move-4)*2;const c=back[i-1][j].c+move+Math.abs(o.s-q.s)*0.25+cost0(o);if(c<best){best=c;bp=j;}});return {c:best,p:bp};});
+    back.push(nd);
+  }
+  let bi=0;const last=back[back.length-1];last.forEach((v,j)=>{if(v.c<last[bi].c)bi=j;});
+  const res=new Array(notes.length);
+  for(let i=notes.length-1;i>=0;i--){res[i]=opts[i][bi];bi=back[i][bi].p;}
+  return res.map((o,i)=>({...notes[i],s:o?o.s:0,f:o?o.f:0,alts:opts[i]}));
+}
+function noteName(m){return NAMES[((m%12)+12)%12]+(Math.floor(m/12)-1);}
+function renderTab(tab,tun,perLine=16){
+  const labels=tun.map(m=>NAMES[((m%12)+12)%12]).reverse();
+  const lines=[];
+  for(let start=0;start<tab.length;start+=perLine){
+    const chunk=tab.slice(start,start+perLine);
+    const rows=labels.map(l=>(l.length<2?l+" ":l)+"|-");
+    chunk.forEach((n,k)=>{
+      const prev=chunk[k-1];const gap=prev?n.start-prev.end:0;
+      const dash=gap>0.35?"---":"-";
+      for(let r=0;r<6;r++){const str=5-r;const cell=(n.s===str)?String(n.f):"";const w=String(n.f).length;rows[r]+=(cell||"-".repeat(w))+dash;}
+    });
+    rows.forEach((r,i)=>rows[i]=r+"|");
+    lines.push(rows.join("\n"));
+  }
+  return lines.join("\n\n");
+}
+g.TachaTab={TUNINGS,analyze,assign,renderTab,noteName,yin};
+})(typeof window!=="undefined"?window:globalThis);
+</script>
+<script>
+const $=id=>document.getElementById(id),T=TachaTab;let AC,buf,mono,sr=22050,tab=[],src=null,mr=null,chunks=[];
+for(const k in T.TUNINGS){const o=document.createElement('option');o.textContent=k;$('tun').appendChild(o);}
+const st=s=>$('st').textContent=s;
+function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();return AC;}
+async function load(ab){st('Leyendo el audio…');try{buf=await ac().decodeAudioData(ab);}catch(e){st('No pude leer ese archivo. Probá con MP3 o WAV.');return;}
+const off=new OfflineAudioContext(1,Math.ceil(buf.duration*sr),sr);const s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start();const r=await off.startRendering();mono=r.getChannelData(0);
+st('Audio listo ('+buf.duration.toFixed(1)+' s). Tocá “Sacar tablatura”.');$('go').disabled=false;if(buf.duration>60)st('Audio listo, pero es largo ('+buf.duration.toFixed(0)+' s): voy a tardar un poco. Mejor recortá el riff.');}
+$('f').onchange=e=>{const f=e.target.files[0];if(f)f.arrayBuffer().then(load);};
+$('rec').onclick=async()=>{if(mr&&mr.state==='recording'){mr.stop();return;}
+try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});chunks=[];mr=new MediaRecorder(s);mr.ondataavailable=e=>chunks.push(e.data);
+mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());$('rec').classList.remove('on');$('rec').textContent='● Grabar con el micrófono';new Blob(chunks).arrayBuffer().then(load);};mr.start();$('rec').classList.add('on');$('rec').textContent='■ Parar';st('Grabando… tocá el riff cerca del micrófono.');}catch(e){st('No tengo permiso para el micrófono.');}};
+function tun(){return T.TUNINGS[$('tun').value];}
+$('go').onclick=()=>{st('Escuchando nota por nota…');setTimeout(()=>{const notes=T.analyze(mono,sr,{gate:(16-$('sens').value)/150});
+if(!notes.length){st('No encontré notas claras. Subí la sensibilidad o probá con la guitarra más fuerte.');return;}
+tab=T.assign(notes,tun(),+$('mf').value);draw();st(notes.length+' notas encontradas.');$('out').style.display='block';$('out').scrollIntoView({behavior:'smooth'});},30);};
+$('tun').onchange=$('mf').onchange=()=>{if(tab.length){tab=T.assign(tab.map(n=>({start:n.start,end:n.end,midi:n.midi})),tun(),+$('mf').value);draw();}};
+function text(){return T.renderTab(tab,tun(),window.innerWidth<500?8:16);}
+function draw(){$('tab').textContent=text();const box=$('notes');box.innerHTML='';
+tab.forEach((n,i)=>{const d=document.createElement('div');d.className='n';d.innerHTML='<b>'+T.noteName(n.playMidi||n.midi)+'</b> c'+(6-n.s)+' t'+n.f;
+let tm;d.onpointerdown=()=>{tm=setTimeout(()=>{tm=null;tab.splice(i,1);draw();},600);};
+d.onpointerup=()=>{if(!tm)return;clearTimeout(tm);const a=n.alts||[];if(a.length>1){const k=a.findIndex(o=>o.s===n.s&&o.f===n.f);const o=a[(k+1)%a.length];n.s=o.s;n.f=o.f;draw();}pluck(n.playMidi||n.midi,ac().currentTime,0.6);};box.appendChild(d);});}
+function pluck(m,t,dur){const c=ac();const f=440*2**((m-69)/12);const o=c.createOscillator(),o2=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();
+o.type='sawtooth';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*2;lp.type='lowpass';lp.frequency.setValueAtTime(f*8,t);lp.frequency.exponentialRampToValueAtTime(f*1.5,t+dur);
+g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(c.destination);o.start(t);o2.start(t);o.stop(t+dur+0.05);o2.stop(t+dur+0.05);return [o,o2];}
+let playing=[];function stop(){playing.forEach(o=>{try{o.stop()}catch(e){}});playing=[];if(src){try{src.stop()}catch(e){}src=null;}}
+$('stop').onclick=stop;
+$('pt').onclick=()=>{stop();const c=ac();const t0=c.currentTime+0.1,b=tab.length?tab[0].start:0;tab.forEach(n=>playing.push(...pluck(n.playMidi||n.midi,t0+n.start-b,Math.max(0.25,Math.min(1.2,n.end-n.start+0.2)))));};
+$('po').onclick=()=>{stop();src=ac().createBufferSource();src.buffer=buf;src.connect(ac().destination);src.start();};
+const full=()=>'Afinación: '+$('tun').value+'\n\n'+T.renderTab(tab,tun(),16)+'\n\nSacado con Tacha Tab (beta)';
+$('cp').onclick=()=>{navigator.clipboard.writeText(full()).then(()=>st('Tablatura copiada.'),()=>st('No pude copiar.'));};
+$('wa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(full()));
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([full()],{type:'text/plain'}));a.download='tablatura.txt';a.click();};
+</script></body></html>
